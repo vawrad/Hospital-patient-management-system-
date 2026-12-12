@@ -162,8 +162,10 @@ public class HospitalPatientManagementSystem {
                 }
                 // Case 3: Two children -> replace with inorder successor (smallest in right subtree)
                 TreeNode successor = findMin(node.right);
-                node = new TreeNode(successor.key, successor.value);
-                node.right = deleteSuccessor(node.right, successor.key);
+                TreeNode replacement = new TreeNode(successor.key, successor.value);
+                replacement.left = node.left;
+                replacement.right = deleteSuccessor(node.right, successor.key);
+                return replacement;
             }
             return node;
         }
@@ -436,6 +438,21 @@ public class HospitalPatientManagementSystem {
             if (!a.delete(1025) || !b.delete(1025)) throw new AssertionError("Delete failed");
             if (a.search(1025) != null || b.search(1025) != null) throw new AssertionError("Post-delete search failed");
 
+            for (PatientRepository repo : List.of(a, b)) {
+                repo.clear();
+                for (int id : new int[]{40, 20, 60, 50, 70, 55}) {
+                    repo.insert(new Patient(id, "Test Patient", "Cardiology", "Checkup"));
+                }
+                if (!repo.delete(40) || repo.search(40) != null || repo.size() != 5) {
+                    throw new AssertionError("Root deletion failed");
+                }
+                for (int id : new int[]{20, 60, 50, 70, 55}) {
+                    if (repo.search(id) == null) {
+                        throw new AssertionError("Unreachable record after deletion: " + id);
+                    }
+                }
+            }
+
             System.out.println("All correctness tests passed successfully.");
         }
 
@@ -455,6 +472,16 @@ public class HospitalPatientManagementSystem {
     // ==========================================
     // 6. Main Entry Point (Interactive CLI + Benchmark Mode)
     // ==========================================
+    private static Integer readInteger(Scanner scanner, String errorMessage) {
+        if (!scanner.hasNextLine()) return null;
+        try {
+            return Integer.parseInt(scanner.nextLine().trim());
+        } catch (NumberFormatException e) {
+            System.out.println(errorMessage);
+            return null;
+        }
+    }
+
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
         System.out.println("=== Hospital Patient Management System (CCS 270) ===");
@@ -463,7 +490,16 @@ public class HospitalPatientManagementSystem {
         System.out.println("2) Interactive System - HashTable (Alternative B)");
         System.out.println("3) Run Automated Benchmarks & Correctness Tests");
         System.out.print("Choice: ");
-        int mode = scanner.nextInt();
+        Integer mode = readInteger(scanner, "Invalid mode. Enter 1, 2, or 3.");
+        while (mode == null || mode < 1 || mode > 3) {
+            if (!scanner.hasNextLine()) {
+                scanner.close();
+                return;
+            }
+            if (mode != null) System.out.println("Invalid mode. Enter 1, 2, or 3.");
+            System.out.print("Choice: ");
+            mode = readInteger(scanner, "Invalid mode. Enter 1, 2, or 3.");
+        }
 
         if (mode == 3) {
             BenchmarkRunner.runAll();
@@ -476,36 +512,43 @@ public class HospitalPatientManagementSystem {
         while (true) {
             System.out.println("\n1. Add Patient | 2. Search Patient | 3. Schedule Care | 4. Delete Patient | 5. Exit");
             System.out.print("Option: ");
-            int op = scanner.nextInt();
+            if (!scanner.hasNextLine()) break;
+            Integer op = readInteger(scanner, "Invalid option. Enter a whole number.");
+            if (op == null) continue;
             if (op == 5) break;
 
             switch (op) {
                 case 1 -> {
                     System.out.print("Enter Patient ID: ");
-                    int id = scanner.nextInt();
-                    scanner.nextLine();
+                    Integer id = readInteger(scanner, "Invalid patient ID. Enter a whole number.");
+                    if (id == null) continue;
                     System.out.print("Enter Full Name: ");
+                    if (!scanner.hasNextLine()) break;
                     String name = scanner.nextLine();
                     System.out.print("Enter Department: ");
+                    if (!scanner.hasNextLine()) break;
                     String dept = scanner.nextLine();
                     System.out.print("Enter Diagnosis: ");
+                    if (!scanner.hasNextLine()) break;
                     String diag = scanner.nextLine();
                     boolean added = repo.insert(new Patient(id, name, dept, diag));
                     System.out.println(added ? "Patient added successfully." : "Duplicate ID rejected.");
                 }
                 case 2 -> {
                     System.out.print("Enter Patient ID to search: ");
-                    int id = scanner.nextInt();
+                    Integer id = readInteger(scanner, "Invalid patient ID. Enter a whole number.");
+                    if (id == null) continue;
                     Patient p = repo.search(id);
                     System.out.println(p != null ? p : "Patient not found.");
                 }
                 case 3 -> {
                     System.out.print("Enter Patient ID: ");
-                    int id = scanner.nextInt();
+                    Integer id = readInteger(scanner, "Invalid patient ID. Enter a whole number.");
+                    if (id == null) continue;
                     Patient p = repo.search(id);
                     if (p != null) {
-                        scanner.nextLine();
                         System.out.print("Enter Appointment / Treatment: ");
+                        if (!scanner.hasNextLine()) break;
                         String care = scanner.nextLine();
                         System.out.println(p.scheduleCare(care) ? "Scheduled." : "Already scheduled.");
                     } else {
@@ -514,7 +557,8 @@ public class HospitalPatientManagementSystem {
                 }
                 case 4 -> {
                     System.out.print("Enter Patient ID to delete: ");
-                    int id = scanner.nextInt();
+                    Integer id = readInteger(scanner, "Invalid patient ID. Enter a whole number.");
+                    if (id == null) continue;
                     System.out.println(repo.delete(id) ? "Deleted." : "Patient not found.");
                 }
                 default -> System.out.println("Invalid option.");
